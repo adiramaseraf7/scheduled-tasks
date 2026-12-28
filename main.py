@@ -31,4 +31,6 @@ pesan = f"{kesimpulan}\n\nDetail Prakiraan (24 Jam):\n" + "\n".join(detail_cuaca
 
 # Kirim ke Telegram
 telegram_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-requests.post(telegram_url, data={'chat_id': chat_id, 'text': pesan})
+res_tg= requests.post(telegram_url, data={'chat_id': chat_id, 'text': pesan})
+print("Status Telegram:", res_tg.status_code)
+print("Respon Telegram:", res_tg.text)
