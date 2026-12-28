@@ -46,7 +46,7 @@ for lok in lokasi_list:
     res_fc.raise_for_status()
     list_fc = res_fc.json()['list']
 
-    hujan_di_lokasi = id_skrg < 700
+    hujan_di_lokasi = id_skrg < 700 and (id_skrg != 500)
     detail_jam = []
 
     for slot in list_fc:
