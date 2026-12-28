@@ -10,7 +10,7 @@ lat = '-6.408491'
 lon = '106.780291'
 
 # 1. Cek Cuaca Saat Ini (Real-time / Current Weather)
-url_now = "https://api.openweathermap.org/data/2.5/forecast"
+url_now = "https://api.openweathermap.org/data/2.5/weather"
 res_now = requests.get(url_now, params={'lat': lat, 'lon': lon, 'appid': api_key, 'units': 'metric'})
 res_now.raise_for_status()
 data_now = res_now.json()
@@ -20,7 +20,7 @@ id_sekarang = data_now['weather'][0]['id']
 suhu_sekarang = data_now['main']['temp']
 
 # 2. Cek Prakiraan 12 Jam ke Depan (cnt=4 -> 4 x 3 jam)
-url_forecast = "https://openweathermap.org"
+url_forecast = "https://api.openweathermap.org/data/2.5/forecast"
 res_fc = requests.get(url_forecast, params={'lat': lat, 'lon': lon, 'appid': api_key, 'cnt': 4, 'units': 'metric'})
 res_fc.raise_for_status()
 listnya = res_fc.json()['list']
