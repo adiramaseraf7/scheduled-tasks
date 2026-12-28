@@ -2,53 +2,99 @@ import os
 from datetime import datetime, timedelta
 import requests
 
+# Ambil environment variables dari GitHub Secrets
 api_key = os.environ.get('API_KEY')
 bot_token = os.environ.get('TELEGRAM_BOT_TOKEN')
 chat_id = os.environ.get('TELEGRAM_CHAT_ID')
 
-lat = '-6.408491'
-lon = '106.780291'
+if not all([api_key, bot_token, chat_id]):
+    raise ValueError("Pastikan API_KEY, TELEGRAM_BOT_TOKEN, dan TELEGRAM_CHAT_ID sudah diisi di GitHub Secrets!")
 
-# 1. Cek Cuaca Saat Ini (Real-time / Current Weather)
-url_now = "https://api.openweathermap.org/data/2.5/weather"
-res_now = requests.get(url_now, params={'lat': lat, 'lon': lon, 'appid': api_key, 'units': 'metric'})
-res_now.raise_for_status()
-data_now = res_now.json()
+# Daftar titik koordinat rute/lokasi
+lokasi_list = [
+    {"nama": "Sawangan Permai, Depok", "lat": "-6.40688", "lon": "106.77605"},
+    {"nama": "Ciganjur / Jagakarsa, Jaksel", "lat": "-6.33556", "lon": "106.80750"},
+    {"nama": "Gedung Tifa, Kuningan Jaksel", "lat": "-6.23518", "lon": "106.82052"},
+]
 
-cuaca_sekarang = data_now['weather'][0]['description']
-id_sekarang = data_now['weather'][0]['id']
-suhu_sekarang = data_now['main']['temp']
+owm_host = "api.openweathermap.org"
+owm_path = "/data/2.5"
+url_now = "https://" + owm_host + owm_path + "/weather"
+url_forecast = "https://" + owm_host + owm_path + "/forecast"
 
-# 2. Cek Prakiraan 12 Jam ke Depan (cnt=4 -> 4 x 3 jam)
-url_forecast = "https://api.openweathermap.org/data/2.5/forecast"
-res_fc = requests.get(url_forecast, params={'lat': lat, 'lon': lon, 'appid': api_key, 'cnt': 4, 'units': 'metric'})
-res_fc.raise_for_status()
-listnya = res_fc.json()['list']
+perlu_payung_total = False
+laporan_lokasi = []
 
-akan_hujan = id_sekarang < 700
-detail_cuaca = []
+for lok in lokasi_list:
+    # 1. Cek Cuaca Saat Ini (Current Weather)
+    res_now = requests.get(
+        url_now,
+        params={'lat': lok['lat'], 'lon': lok['lon'], 'appid': api_key, 'units': 'metric'}
+    )
+    res_now.raise_for_status()
+    data_now = res_now.json()
 
-for x in listnya:
-    # Konversi waktu UTC dari OpenWeatherMap ke WIB (+7 jam)
-    dt_utc = datetime.strptime(x['dt_txt'], '%Y-%m-%d %H:%M:%S')
-    dt_wib = (dt_utc + timedelta(hours=7)).strftime('%H:%M WIB')
-    suhu = x['main']['temp']
+    cuaca_skrg = data_now['weather'][0]['description']
+    id_skrg = data_now['weather'][0]['id']
+    suhu_skrg = round(data_now['main']['temp'])
 
-    for y in x['weather']:
-        if y['id'] < 700:
-            akan_hujan = True
-        detail_cuaca.append(f"- {dt_wib}: {y['description']} ({suhu}°C)")
+    # 2. Cek Prakiraan 12 Jam ke Depan (cnt=4 -> 4 x 3 jam)
+    res_fc = requests.get(
+        url_forecast,
+        params={'lat': lok['lat'], 'lon': lok['lon'], 'appid': api_key, 'cnt': 4, 'units': 'metric'}
+    )
+    res_fc.raise_for_status()
+    list_fc = res_fc.json()['list']
 
-kesimpulan = "☔ Bawalah Payung/Jas Hujan" if akan_hujan else "☀️ Tak Perlu Bawa Payung/Jas Hujan"
+    hujan_di_lokasi = id_skrg < 700
+    detail_jam = []
 
-pesan = (
-    f"{kesimpulan}\n\n"
-    f"📍 Saat ini: {cuaca_sekarang} ({suhu_sekarang}°C)\n\n"
-    f"🕒 Prakiraan 12 Jam ke Depan:\n" + "\n".join(detail_cuaca)
+    for slot in list_fc:
+        dt_utc = datetime.strptime(slot['dt_txt'], '%Y-%m-%d %H:%M:%S')
+        dt_wib = (dt_utc + timedelta(hours=7)).strftime('%H:%M WIB')
+        suhu = round(slot['main']['temp'])
+        peluang_hujan = round(slot.get('pop', 0) * 100)  # Persentase peluang hujan (0-100%)
+
+        kondisi = slot['weather'][0]['description']
+        kode_cuaca = slot['weather'][0]['id']
+
+        # Tandai hujan jika kode hujan (< 700) DAN peluang hujan minimal 50%
+        if kode_cuaca < 700 and peluang_hujan >= 50:
+            hujan_di_lokasi = True
+
+        detail_jam.append(f"  • {dt_wib}: {kondisi} ({suhu}°C, hujan {peluang_hujan}%)")
+
+    if hujan_di_lokasi:
+        perlu_payung_total = True
+
+    ikon_lokasi = "🌧️" if hujan_di_lokasi else "🌤️"
+    blok_teks = (
+        f"{ikon_lokasi} *{lok['nama']}*\n"
+        f"Saat ini: {cuaca_skrg} ({suhu_skrg}°C)\n"
+        + "\n".join(detail_jam)
+    )
+    laporan_lokasi.append(blok_teks)
+
+# Susun kesimpulan utama & pesan lengkap
+header = (
+    "☔ *KESIMPULAN: Bawalah Payung / Jas Hujan!*"
+    if perlu_payung_total
+    else "☀️ *KESIMPULAN: Aman, Tak Perlu Bawa Payung*"
 )
 
-# Kirim ke Telegram
-host = "api.telegram.org"
-telegram_url = f"https://{host}/bot{bot_token}/sendMessage"
-res_tg = requests.post(telegram_url, data={'chat_id': chat_id, 'text': pesan})
+pesan_final = f"{header}\n\n" + "\n\n".join(laporan_lokasi)
+
+# Kirim notifikasi ke Telegram
+tg_host = "api.telegram.org"
+telegram_url = f"https://{tg_host}/bot{bot_token}/sendMessage"
+
+res_tg = requests.post(
+    telegram_url,
+    data={
+        'chat_id': chat_id,
+        'text': pesan_final,
+        'parse_mode': 'Markdown'
+    }
+)
 res_tg.raise_for_status()
+print("Notifikasi cuaca 3 lokasi berhasil terkirim ke Telegram!")
