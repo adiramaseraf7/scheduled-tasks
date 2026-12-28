@@ -59,7 +59,7 @@ for lok in lokasi_list:
         kode_cuaca = slot['weather'][0]['id']
 
         # Tandai hujan jika kode hujan (< 700) DAN peluang hujan minimal 50%
-        if kode_cuaca < 700 and peluang_hujan >= 50:
+        if kode_cuaca < 700 and (kode_cuaca != 500) and peluang_hujan >= 50:
             hujan_di_lokasi = True
 
         detail_jam.append(f"  • {dt_wib}: {kondisi} ({suhu}°C, hujan {peluang_hujan}%)")
