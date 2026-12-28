@@ -1,6 +1,6 @@
 import requests
 import os
-api_key = os.environ.get(API_KEY)
+api_key = os.environ.get('API_KEY')
 params = {
     'lat':'-6.408491',
     'lon':'106.780291',
