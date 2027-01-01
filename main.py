@@ -15,13 +15,17 @@ lokasi_list = [
     {"nama": "Sawangan Permai, Depok", "lat": "-6.40688", "lon": "106.77605"},
     {"nama": "Ciganjur / Jagakarsa, Jaksel", "lat": "-6.33556", "lon": "106.80750"},
     {"nama": "Gedung Tifa, Kuningan Jaksel", "lat": "-6.23518", "lon": "106.82052"},
+    {"nama": "Cisarua Puncak, Bogor", "lat": "-6.68000", "lon": "106.94000"},
+    {"nama": "Sentul, Bogor", "lat": "-6.56300", "lon": "106.85600"},
+    {"nama": "PIK, Jakarta Utara", "lat": "-6.10900", "lon": "106.74000"},
+    {"nama": "Ancol / Lodan Raya, Jakut", "lat": "-6.12800", "lon": "106.81800"},
 ]
 
 owm_host = "api.openweathermap.org"
 owm_path = "/data/2.5"
 url_now = "https://" + owm_host + owm_path + "/weather"
 url_forecast = "https://" + owm_host + owm_path + "/forecast"
-
+lokasi_hujan = []
 perlu_payung_total = False
 laporan_lokasi = []
 
@@ -65,7 +69,7 @@ for lok in lokasi_list:
         detail_jam.append(f"  • {dt_wib}: {kondisi} ({suhu}°C, hujan {peluang_hujan}%)")
 
     if hujan_di_lokasi:
-        perlu_payung_total = True
+        lokasi_hujan.append(lok['nama'])
 
     ikon_lokasi = "🌧️" if hujan_di_lokasi else "🌤️"
     blok_teks = (
@@ -76,11 +80,10 @@ for lok in lokasi_list:
     laporan_lokasi.append(blok_teks)
 
 # Susun kesimpulan utama & pesan lengkap
-header = (
-    "☔ *KESIMPULAN: Bawalah Payung / Jas Hujan!*"
-    if perlu_payung_total
-    else "☀️ *KESIMPULAN: Aman, Tak Perlu Bawa Payung*"
-)
+if lokasi_hujan:
+    header = "☔ *KESIMPULAN: Bawa Payung / Jas Hujan!*\nHujan di: " + "; ".join(lokasi_hujan)
+else:
+    header = "☀️ *KESIMPULAN: Aman, Tak Perlu Bawa Payung*"
 
 pesan_final = f"{header}\n\n" + "\n\n".join(laporan_lokasi)
 
@@ -97,4 +100,4 @@ res_tg = requests.post(
     }
 )
 res_tg.raise_for_status()
-print("Notifikasi cuaca 3 lokasi berhasil terkirim ke Telegram!")
+print(f"Notifikasi cuaca {len(lokasi_list)} lokasi berhasil terkirim ke Telegram!")
